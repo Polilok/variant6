@@ -1,17 +1,70 @@
-const f=document.getElementById('f'),st=document.getElementById('status'),list=document.getElementById('list');
-async function call(options){
-  const r=await fetch('api-books.php',options);const d=await r.json();
-  if(!r.ok||!d.ok)throw new Error(d.error||'Ошибка');return d;
+const form = document.getElementById('f');
+const statusEl = document.getElementById('status');
+const listEl = document.getElementById('list');
+
+async function call(options) {
+    const response = await fetch('api-books.php', options);
+    const data = await response.json();
+
+    if (!response.ok || !data.ok) {
+        throw new Error(data.error || 'Ошибка');
+    }
+
+    return data;
 }
-async function send(body){
-  try{st.textContent='Загрузка…';await call({method:'POST',headers:{'X-CSRF':f.dataset.csrf},body});await load();st.textContent='Готово';return true;}
-  catch(e){st.textContent=e.message;return false;}
+
+async function send(body) {
+    try {
+        statusEl.textContent = 'Загрузка…';
+
+        await call({
+            method: 'POST',
+            headers: { 'X-CSRF': form.dataset.csrf },
+            body,
+        });
+
+        await load();
+        statusEl.textContent = 'Готово';
+        return true;
+    } catch (error) {
+        statusEl.textContent = error.message;
+        return false;
+    }
 }
-async function load(){
-  st.textContent='Загрузка…';const {books}=await call();list.replaceChildren();
-  for(const ev of books){const li=document.createElement('li'),b=document.createElement('button');li.textContent=`${ev.title} — ${ev.genre} `;b.textContent='Удалить';
-    b.onclick=()=>{if(confirm('Удалить?'))send(new URLSearchParams({action:'delete',id:ev.id}));};li.append(b);list.append(li);}
-  st.textContent=books.length?'':'Список пуст';
+
+async function load() {
+    statusEl.textContent = 'Загрузка…';
+
+    const { books } = await call();
+    listEl.replaceChildren();
+
+    for (const book of books) {
+        const li = document.createElement('li');
+        li.textContent = `${book.title} — ${book.genre} `;
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = 'Удалить';
+        deleteBtn.onclick = () => {
+            if (confirm('Удалить?')) {
+                send(new URLSearchParams({ action: 'delete', id: book.id }));
+            }
+        };
+
+        li.append(deleteBtn);
+        listEl.append(li);
+    }
+
+    statusEl.textContent = books.length ? '' : 'Список пуст';
 }
-f.onsubmit=async e=>{e.preventDefault();if(await send(new FormData(f)))f.reset();};
-load().catch(e=>st.textContent=e.message);
+
+form.onsubmit = async (event) => {
+    event.preventDefault();
+
+    if (await send(new FormData(form))) {
+        form.reset();
+    }
+};
+
+load().catch((error) => {
+    statusEl.textContent = error.message;
+});
